@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Senkronize Yaşayan Evren (Mobil Uyumlu)</title>
+    <style>
+        /* --- 1. CSS DEĞİŞKENLERİ VE DİNAMİK RENK YAPISI --- */
+        :root {
+            /* BU DEĞER JAVASCRIPT TARAFINDAN HER KAREDE GÜNCELLENECEK */
+            --main-hue: 0; 
+
+            /* Gülün Baz Rengi (Kırmızı başlangıç) */
+            --rose-base-color: #ff0040; 
+            --stem: #1a3316;
+            --bg-dark-edge: #000000;
+
+            /* DİNAMİK ARKA PLAN RENKLERİ */
+            --bg-dynamic-center: hsl(var(--main-hue), 80%, 15%);
+            --bg-dynamic-edge: hsl(var(--main-hue), 100%, 2%);
+            --accent-glow: hsl(var(--main-hue), 100%, 50%);
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            /* Mobilde kaydırmayı engellemek için */
+            width: 100vw;
+            background-color: var(--bg-dark-edge);
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Garamond', serif;
+            perspective: 1000px; /* Mobilde derinliği biraz kıstık */
+            /* Mobilde dokunma gecikmesini önle */
+            touch-action: none; 
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* --- 2. DİNAMİK ARKA PLAN KATMANLARI --- */
+        .universe {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -20; pointer-events: none;
+            /* Mobilde performans için scale'i sabitliyoruz */
+            transform: scale(1.1); 
+        }
+
+        .dynamic-nebula {
+            position: absolute; width: 100%; height: 100%;
+            background: radial-gradient(ellipse at center, var(--bg-dynamic-center) 0%, var(--bg-dynamic-edge) 80%, black 100%);
+            transition: background-color 0.1s linear; 
+        }
+
+        .fog-layer {
+            position: absolute; width: 100%; height: 100%;
+            mix-blend-mode: screen; opacity: 0.15; pointer-events: none;
+             background: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iNDAwIj48ZmlsdGVyIGlkPSJmIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC42IiBudW1PY3RhdmVzPSIzIi8+PC9maWx0ZXI+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgb3BhY2l0eT0iMC4wNSIgZmlsdGVyPSJ1cmwoI2YpIi8+PC9zdmc+');
+            animation: fogDrift 60s linear infinite;
+        }
+        @keyframes fogDrift { 0% { background-position: 0 0; } 100% { background-position: 500px 0; } }
+      
+        .vignette {
+            position: absolute; width: 100%; height: 100%; z-index: -5;
+            background: radial-gradient(circle at center, transparent 30%, black 110%);
+        }
+
+        .js-star {
+            position: absolute; background: white; border-radius: 50%;
+            animation: starFlash var(--dur) infinite ease-in-out; opacity: 0;
+            box-shadow: 0 0 2px white;
+        }
+        @keyframes starFlash { 0%,100% { opacity: 0.1; transform: scale(0.5); } 50% { opacity: var(--max-op); transform: scale(1); } }
+
+        /* --- 3. ANA SAHNE VE 3D --- */
+        .main-stage {
+            position: relative; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center;
+            transform-style: preserve-3d; 
+            transition: transform 0.1s ease-out;
+            /* Mobilde sahneyi biraz yukarı alalım */
+            margin-top: -30px; 
+        }
+
+        /* --- 4. GÜL YAPISI --- */
+        .rose-wrapper {
+            position: relative;
+            transform-style: preserve-3d;
+            animation: grandEntrance 2s cubic-bezier(0.2, 1, 0.3, 1) forwards;
+            z-index: 10;
+        }
+
+        .rose-glow-light {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 200px; height: 200px;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: var(--accent-glow);
+            filter: blur(80px);
+            opacity: 0.3;
+            z-index: -1;
+            animation: pulseGlow 4s ease-in-out infinite alternate;
+        }
+        @keyframes pulseGlow { 0% { opacity: 0.2; scale: 0.8; } 100% { opacity: 0.4; scale: 1.1; } }
+
+        .flower-container {
+            position: relative;
+            animation: sway 7s ease-in-out infinite alternate;
+            transform-origin: bottom center;
+            transform-style: preserve-3d;
+        }
+
+        .sync-color {
+            filter: hue-rotate(calc(var(--main-hue) * 1deg));
+        }
+
+        /* Gül Parçaları */
+        .stem { position: absolute; top: 100px; left: 50%; transform: translateX(-50%); width: 8px; height: 300px; background: linear-gradient(90deg, #051405, var(--stem), #051405); border-radius: 4px; z-index: -1; box-shadow: 0 5px 15px rgba(0,0,0,0.8); }
+        .leaf { position: absolute; width: 60px; height: 40px; background: linear-gradient(135deg, var(--stem), #0a220a); border-radius: 0 50% 0 50%; z-index: -2; box-shadow: -4px 4px 10px rgba(0,0,0,0.6); }
+        .leaf.left { top: 180px; left: -30px; transform: rotate(-25deg); }
+        .leaf.right { top: 230px; left: 20px; transform: rotate(200deg) scaleX(-1); }
+        .rose-head { position: relative; width: 130px; height: 130px; animation: pulse 6s ease-in-out infinite alternate; transform-style: preserve-3d; }
+
+        .petal {
+            position: absolute; left: 50%;
+            background: var(--rose-base-color);
+            border-radius: 50% 50% 0 50%; transform-origin: bottom center;
+            background: radial-gradient(circle at 30% 30%, #ff7a9a, var(--rose-base-color) 50%, #5e0018 95%);
+            box-shadow: 2px 2px 15px rgba(0,0,0,0.7); transition: all 1s ease; overflow: hidden;
+        }
+        .petal::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj48ZmlsdGVyIGlkPSJuIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC44IiBudW1PY3RhdmVzPSI0IiBzdGl0Y2hUaWxlcz0ic3RpdGNoIi8+PC9maWx0ZXI+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsdGVyPSJ1cmwoI24pIiBvcGFjaXR5PSIwLjIiLz48L3N2Zz4="); opacity: 0.4; mix-blend-mode: overlay; }
+        .dew { position: absolute; width: 6px; height: 6px; background: rgba(255,255,255,0.9); border-radius: 50%; box-shadow: 1px 1px 3px rgba(0,0,0,0.6); z-index: 20; animation: shimmer 3s infinite; }
+        @keyframes shimmer { 0%,100% {opacity: 0.7; transform: scale(1);} 50% {opacity: 1; box-shadow: 0 0 10px white; transform: scale(1.2);} }
+
+        /* --- 5. TİPOGRAFİ (MOBİL UYUMLU) --- */
+        .poem-container { 
+            position: absolute; bottom: 80px; width: 90%; 
+            left: 5%; text-align: center; z-index: 100; pointer-events: none; 
+        }
+        .poem-line {
+            color: var(--rose-base-color); 
+            font-size: 1.2rem; /* Mobilde font biraz küçüldü */
+            margin: 6px 0; font-style: italic; letter-spacing: 1.2px; font-weight: 600;
+            text-shadow: 0 0 15px currentColor; min-height: 1.5rem;
+        }
+        .cursor { display: inline-block; width: 2px; height: 1.2rem; background-color: currentColor; animation: blink 0.8s infinite; vertical-align: middle; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        /* --- 6. JS EFEKTLERİ --- */
+        .trail-particle {
+            position: absolute; border-radius: 50%; pointer-events: none; z-index: 50;
+            background: var(--accent-glow);
+            box-shadow: 0 0 10px var(--accent-glow);
+            animation: fadeOut 1s forwards;
+        }
+        @keyframes fadeOut { to { opacity: 0; transform: scale(0); } }
+
+        .heart-burst {
+            position: absolute; font-size: 20px; color: var(--rose-base-color);
+            pointer-events: none; z-index: 60; animation: flyAway 1.5s forwards ease-out;
+            text-shadow: 0 0 10px currentColor;
+        }
+        @keyframes flyAway { to { transform: translate(var(--tx), var(--ty)) scale(0) rotate(var(--r)); opacity: 0; } }
+
+        .reflection-container {
+            position: absolute; top: 55%; transform: scaleY(-1) translateY(-130px);
+            filter: blur(8px) brightness(0.6); opacity: 0.5; pointer-events: none; z-index: -1;
+            mask-image: linear-gradient(to top, black, transparent); -webkit-mask-image: linear-gradient(to top, black, transparent);
+        }
+
+        /* Keyframes */
+        @keyframes grandEntrance { 0% { transform: scale(0) translateY(200px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+        @keyframes sway { 0% { transform: rotate(-2deg); } 100% { transform: rotate(2deg); } }
+        @keyframes pulse { 0% { transform: scale(1); } 100% { transform: scale(1.03); } }
+        .layer-center .petal { width: 30px; height: 42px; top: 40px; margin-left: -15px; z-index: 10; background: linear-gradient(to top, #330000, #990000); } .p1 { transform: rotate(0deg) scale(0.9); } .p2 { transform: rotate(120deg) scale(0.9); } .p3 { transform: rotate(240deg) scale(0.9); }
+        .layer-middle .petal { width: 45px; height: 60px; top: 32px; margin-left: -22.5px; z-index: 5; } .p4 { transform: rotate(30deg) translateY(-5px) rotateX(25deg); } .p5 { transform: rotate(102deg) translateY(-5px) rotateX(25deg); } .p6 { transform: rotate(174deg) translateY(-5px) rotateX(25deg); } .p7 { transform: rotate(246deg) translateY(-5px) rotateX(25deg); } .p8 { transform: rotate(318deg) translateY(-5px) rotateX(25deg); }
+        .layer-outer .petal { width: 62px; height: 75px; top: 28px; margin-left: -31px; z-index: 2; border-radius: 50% 60% 10% 50%; transition: transform 0.5s; } .p9 { transform: rotate(15deg) translateY(-10px) rotateX(45deg) scale(1.1); } .p10 { transform: rotate(87deg) translateY(-10px) rotateX(45deg) scale(1.1); } .p11 { transform: rotate(159deg) translateY(-10px) rotateX(45deg) scale(1.1); } .p12 { transform: rotate(231deg) translateY(-10px) rotateX(45deg) scale(1.1); } .p13 { transform: rotate(303deg) translateY(-10px) rotateX(45deg) scale(1.1); } .p14 { width: 72px; height: 85px; top: 30px; margin-left: -36px; transform: rotate(190deg) translateY(-18px) rotateX(65deg) scale(1.25); z-index: 1; filter: brightness(0.7); }
+        .flower-container:hover .layer-outer .petal { transform: rotate(var(--r)) translateY(-25px) rotateX(70deg) scale(1.2); box-shadow: 0 0 50px var(--accent-glow); } .p9:hover{--r:15deg} .p10:hover{--r:87deg} .p11:hover{--r:159deg} .p12:hover{--r:231deg} .p13:hover{--r:303deg}
+
+        /* --- 7. MOBİL UYUMLULUK (MEDIA QUERIES) --- */
+        /* Ekran küçüldüğünde yapılacak ayarlar */
+        @media (max-width: 768px) {
+            .rose-wrapper {
+                /* Gülü mobilde biraz küçültüyoruz ki ekrana sığsın */
+                transform: scale(0.85); 
+            }
+            .poem-container {
+                bottom: 10%; /* Yazıyı biraz yukarı al */
+                width: 96%;
+                left: 2%;
+            }
+            .poem-line {
+                font-size: 1.1rem; /* Fontu küçült */
+                margin: 4px 0;
+            }
+            /* Mobilde yansımayı biraz daha silikleştir */
+            .reflection-container {
+                opacity: 0.3;
+                transform: scaleY(-0.8) translateY(-100px);
+            }
+        }
+        
+        /* Çok küçük ekranlar için */
+        @media (max-width: 380px) {
+             .poem-line { font-size: 0.9rem; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="universe" id="universe">
+        <div class="dynamic-nebula"></div>
+        <div class="fog-layer"></div>
+        <div class="vignette"></div>
+    </div>
+
+    <div class="main-stage" id="stage">
+        
+        <div class="rose-wrapper" id="rose">
+             <div class="rose-glow-light"></div>
+
+            <div class="flower-container">
+                <div class="stem"></div> <div class="leaf left"></div> <div class="leaf right"></div>
+                <div class="rose-head sync-color">
+                    <div class="layer-center"><div class="petal p1"></div><div class="petal p2"></div><div class="petal p3"></div></div>
+                    <div class="layer-middle">
+                        <div class="petal p4"></div><div class="petal p5"></div>
+                        <div class="petal p6"><div class="dew" style="top:10px; left:10px"></div></div>
+                        <div class="petal p7"></div><div class="petal p8"></div>
+                    </div>
+                    <div class="layer-outer">
+                        <div class="petal p9"><div class="dew" style="top:25px; left:40px"></div></div>
+                        <div class="petal p10"></div><div class="petal p11"></div>
+                        <div class="petal p12"><div class="dew" style="top:15px; left:15px"></div></div>
+                        <div class="petal p13"></div><div class="petal p14"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="poem-container sync-color" id="poem-box"></div>
+
+        <div class="reflection-container">
+            <div class="flower-container">
+                <div class="stem"></div> <div class="leaf left"></div> <div class="leaf right"></div>
+                <div class="rose-head sync-color">
+                    <div class="layer-center"><div class="petal p1"></div><div class="petal p2"></div><div class="petal p3"></div></div>
+                    <div class="layer-middle"><div class="petal p4"></div><div class="petal p5"></div><div class="petal p6"></div><div class="petal p7"></div><div class="petal p8"></div></div>
+                    <div class="layer-outer"><div class="petal p9"></div><div class="petal p10"></div><div class="petal p11"></div><div class="petal p12"></div><div class="petal p13"></div><div class="petal p14"></div></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- RENK SENKRONİZASYON MOTORU ---
+        let hueAngle = 0; 
+        const cycleDuration = 25000; 
+        const startTime = Date.now();
+
+        function updateColorEngine() {
+            const elapsed = Date.now() - startTime;
+            hueAngle = ((elapsed % cycleDuration) / cycleDuration) * -360;
+            document.documentElement.style.setProperty('--main-hue', hueAngle);
+            requestAnimationFrame(updateColorEngine);
+        }
+        updateColorEngine();
+
+
+        // --- MOBİL VE INTERAKTİF EFEKTLER ---
+
+        // 1. Yıldızlar
+        const universe = document.getElementById('universe');
+        for(let i=0; i<150; i++) { // Mobilde performans için sayıyı biraz optimize ettik (250->150)
+            const star = document.createElement('div');
+            star.classList.add('js-star');
+            star.style.left = `${Math.random() * 100}%`; star.style.top = `${Math.random() * 100}%`;
+            const size = Math.random() * 2 + 0.5;
+            star.style.width = `${size}px`; star.style.height = `${size}px`;
+            star.style.setProperty('--dur', `${Math.random() * 5 + 2}s`);
+            star.style.setProperty('--max-op', Math.random() * 0.8 + 0.2);
+            universe.appendChild(star);
+        }
+
+        // 2. 3D Tilt (Hem Mouse Hem Dokunmatik)
+        const stage = document.getElementById('stage');
+        
+        // Mouse İşleyicisi
+        document.addEventListener('mousemove', (e) => {
+            const x = (window.innerWidth / 2 - e.pageX) / 35;
+            const y = (window.innerHeight / 2 - e.pageY) / 35;
+            stage.style.transform = `rotateY(${x}deg) rotateX(${y}deg)`;
+        });
+
+        // Dokunmatik (Touch) İşleyicisi
+        document.addEventListener('touchmove', (e) => {
+            // Sadece tek parmakla dokunuyorsa
+            if (e.touches.length === 1) {
+                const touch = e.touches[0];
+                const x = (window.innerWidth / 2 - touch.pageX) / 25; // Hassasiyeti ayarladık
+                const y = (window.innerHeight / 2 - touch.pageY) / 25;
+                stage.style.transform = `rotateY(${x}deg) rotateX(${y}deg)`;
+                
+                // Dokunmatik iz (Magic Dust)
+                createTrail(touch.pageX, touch.pageY);
+            }
+        });
+
+        // 3. Daktilo Şiir
+        const poemLines = [ "Ellerin dokunmadan bile kalbimde iz bırakır,", "Lal olur kelimeler, adın geçince dudaklarımda.", "En karanlık anlarımda bile ışık gibi doğarsın,", "Nefes gibi yokluğun eksik, varlığın sonsuz." ];
+        const poemBox = document.getElementById('poem-box');
+        async function typeLine(text) {
+            const lineDiv = document.createElement('div'); lineDiv.classList.add('poem-line'); poemBox.appendChild(lineDiv);
+            const cursor = document.createElement('span'); cursor.classList.add('cursor'); lineDiv.appendChild(cursor);
+            for (let i = 0; i < text.length; i++) {
+                lineDiv.insertBefore(document.createTextNode(text[i]), cursor);
+                await new Promise(r => setTimeout(r, Math.random() * 40 + 20));
+            }
+            cursor.remove();
+        }
+        async function startPoem() {
+            await new Promise(r => setTimeout(r, 2000));
+            for (const line of poemLines) { await typeLine(line); await new Promise(r => setTimeout(r, 300)); }
+        }
+        startPoem();
+
+        // 4. Parçacık Yaratıcı (Ortak Fonksiyon)
+        function createTrail(x, y) {
+            if (Math.random() > 0.4) return;
+            const particle = document.createElement('div'); particle.classList.add('trail-particle');
+            particle.style.left = `${x}px`; particle.style.top = `${y}px`;
+            const size = Math.random() * 5 + 2; particle.style.width = `${size}px`; particle.style.height = `${size}px`;
+            document.body.appendChild(particle);
+            setTimeout(() => particle.remove(), 800);
+        }
+
+        // Mouse Hareketi için İz
+        document.addEventListener('mousemove', (e) => {
+            createTrail(e.pageX, e.pageY);
+        });
+
+        // 5. Kalp Patlaması (Ortak Fonksiyon)
+        function createBurst(x, y) {
+             for(let i=0; i<12; i++) {
+                const heart = document.createElement('div'); heart.classList.add('heart-burst', 'sync-color'); 
+                heart.innerHTML = '❤'; heart.style.left = `${x}px`; heart.style.top = `${y}px`;
+                heart.style.setProperty('--tx', `${(Math.random()-0.5)*250}px`); heart.style.setProperty('--ty', `${(Math.random()-0.5)*250-50}px`); heart.style.setProperty('--r', `${(Math.random()-0.5)*360}deg`);
+                document.body.appendChild(heart);
+                setTimeout(() => heart.remove(), 1500);
+            }
+        }
+
+        // Tıklama (Mouse)
+        document.addEventListener('click', (e) => {
+            createBurst(e.pageX, e.pageY);
+        });
+
+        // Dokunma (Touch) Başlangıcı
+        document.addEventListener('touchstart', (e) => {
+            // Çoklu dokunmalarda her parmak için kalp patlasın
+            for (let i = 0; i < e.touches.length; i++) {
+                createBurst(e.touches[i].pageX, e.touches[i].pageY);
+            }
+        });
+
+    </script>
+</body>
+</html>
